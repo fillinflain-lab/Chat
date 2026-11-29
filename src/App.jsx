@@ -29,19 +29,26 @@ export default function App() {
   }
 
   async function generatePhoto(prompt, char) {
-    try {
-      const full = `${char.look}. ${prompt}`;
-      const r = await fetch('/api/image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: full })
-      });
-      const data = await r.json();
-      if (!r.ok) return "ERROR: " + (data.error || "Неизвестная ошибка");
-      return data.image; 
-    } catch (e) { 
-      return "ERROR: " + e.message; 
+    const full = `${char.look}. ${prompt}`;
+    // Пробуем 3 раза
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch('/api/image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: full })
+        });
+        const data = await r.json();
+        if (r.ok && data.image) {
+          return data.image; 
+        }
+      } catch (e) {
+        console.log(`Попытка ${i + 1} не удалась: ${e.message}`);
+      }
+      // Ждем 1.5 секунды перед следующей попыткой
+      await new Promise(resolve => setTimeout(resolve, 1500));
     }
+    return "ERROR: Не удалось получить картинку после 3 попыток";
   }
 
   async function send() {
