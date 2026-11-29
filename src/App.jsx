@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CHARACTERS } from './characters.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = 'nousresearch/hermes-3-llama-3.1-70b';
+const MODEL = 'nousresearch/hermes-3-llama-3.1-70b:free';
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -30,7 +30,6 @@ export default function App() {
 
   async function generatePhoto(prompt, char) {
     const full = `${char.look}. ${prompt}`;
-    // Пробуем 3 раза
     for (let i = 0; i < 3; i++) {
       try {
         const r = await fetch('/api/image', {
@@ -45,7 +44,6 @@ export default function App() {
       } catch (e) {
         console.log(`Попытка ${i + 1} не удалась: ${e.message}`);
       }
-      // Ждем 1.5 секунды перед следующей попыткой
       await new Promise(resolve => setTimeout(resolve, 1500));
     }
     return "ERROR: Не удалось получить картинку после 3 попыток";
