@@ -4,7 +4,36 @@ import { CHARACTERS } from './characters.js';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const MODEL = 'thedrummer/cydonia-24b-v4.1';
 
-// ... (остальной код без изменений до generatePhoto)
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+export default function App() {
+  const [apiKey, setApiKey] = useState(() => load('lc_key', ''));
+  const [showSettings, setShowSettings] = useState(!apiKey);
+  const [active, setActive] = useState(null);
+  const [chats, setChats] = useState(() => load('lc_chats', {}));
+  const [input, setInput] = useState('');
+  const [typing, setTyping] = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => save('lc_chats', chats), [chats]);
+  useEffect(() => save('lc_key', apiKey), [apiKey]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [chats, typing, active]);
+
+  const msgs = active ? (chats[active.id] || []) : [];
+
+  function pushMsg(charId, msg) {
+    setChats(prev => ({ ...prev, [charId]: [...(prev[charId] || []), msg] }));
+  }
+
+  function clearChats() {
+    if (window.confirm("Вы уверены, что хотите удалить ВСЮ переписку? Это действие нельзя отменить.")) {
+      setChats({});
+      localStorage.removeItem('lc_chats');
+    }
+  }
 
   async function generatePhoto(prompt, char) {
     const full = `${char.look}. ${prompt}`;
@@ -92,4 +121,72 @@ const MODEL = 'thedrummer/cydonia-24b-v4.1';
     setTyping(false);
   }
 
-// ... (остальной код без изменений)
+  if (showSettings) {
+    return (
+      <div className="settings">
+        <h2>Настройки</h2>
+        <label>OpenRouter API Key</label>
+        <input value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="sk-or-v1-..." />
+        <p className="hint">Ключ OpenRouter: openrouter.ai/keys.</p>
+        
+        <button onClick={() => setShowSettings(false)} disabled={!apiKey} style={{ marginBottom: '15px' }}>
+          Сохранить
+        </button>
+
+        <button 
+          onClick={clearChats} 
+          style={{ backgroundColor: '#d9534f', border: 'none', color: 'white', padding: '12px', borderRadius: '8px', width: '100%', fontWeight: 'bold', cursor: 'pointer' }}
+        >
+          Очистить всю переписку
+        </button>
+      </div>
+    );
+  }
+
+  if (active) {
+    return (
+      <div className="chat">
+        <div className="header">
+          <button className="back" onClick={() => setActive(null)}>‹</button>
+          <span className="avatar">{active.avatar}</span>
+          <div><div className="name">{active.name}</div><div className="status">{typing ? 'печатает...' : 'онлайн'}</div></div>
+          <button className="gear" onClick={() => setShowSettings(true)}>⚙</button>
+        </div>
+        <div className="messages">
+          {msgs.map((m, i) => (
+            <div key={i} className={`bubble ${m.role}`}>
+              {m.image ? <img src={m.image} alt="" /> : m.text}
+            </div>
+          ))}
+          {typing && <div className="bubble assistant typing"><span></span><span></span><span></span></div>}
+          <div ref={bottomRef} />
+        </div>
+        <div className="inputbar">
+          <input value={input} onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && send()}
+            placeholder="Напиши..." />
+          <button onClick={send} disabled={typing}>➤</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="list">
+      <h1>LustChat</h1>
+      {CHARACTERS.map(c => {
+        const last = (chats[c.id] || []).slice(-1)[0];
+        return (
+          <div key={c.id} className="card" onClick={() => setActive(c)}>
+            <span className="avatar big">{c.avatar}</span>
+            <div className="info">
+              <div className="name">{c.name}</div>
+              <div className="desc">{last ? (last.image ? '📷 фото' : last.text) : c.desc}</div>
+            </div>
+          </div>
+        );
+      })}
+      <button className="gearfloat" onClick={() => setShowSettings(true)}>⚙</button>
+    </div>
+  );
+}
