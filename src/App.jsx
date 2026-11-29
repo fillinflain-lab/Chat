@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CHARACTERS } from './characters.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = 'nousresearch/hermes-3-llama-3.1-70b:free';
+const MODEL = 'meta-llama/llama-3-8b-instruct:free';
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -31,7 +31,6 @@ export default function App() {
   }
 
   async function generatePhoto(prompt, char) {
-    // В настройках мы храним строку "AccountID:Token"
     if (!imgUrl || !imgUrl.includes(':')) return null;
     const [accountId, token] = imgUrl.split(':');
     
@@ -85,7 +84,16 @@ export default function App() {
           temperature: 0.9,
         }),
       });
+      
       const data = await res.json();
+      
+      if (!res.ok) {
+         // Если OpenRouter вернул ошибку — показываем её в чате
+         pushMsg(char.id, { role: 'assistant', text: `[Ошибка API: ${data.error?.message || res.status}]` });
+         setTyping(false);
+         return;
+      }
+
       let reply = data.choices?.[0]?.message?.content || '...';
 
       const photoMatch = reply.match(/\[PHOTO:\s*([^\]]+)\]/i);
@@ -100,8 +108,8 @@ export default function App() {
         return;
       }
       pushMsg(char.id, { role: 'assistant', text: reply });
-    } catch {
-      pushMsg(char.id, { role: 'assistant', text: '(ошибка сети)' });
+    } catch (e) {
+      pushMsg(char.id, { role: 'assistant', text: `[Ошибка сети: ${e.message}]` });
     }
     setTyping(false);
   }
@@ -115,7 +123,7 @@ export default function App() {
         <label>Cloudflare AccountID:Token (для фото)</label>
         <input value={imgUrl} onChange={e => setImgUrl(e.target.value)} placeholder="accountId:token" />
         <button onClick={() => setShowSettings(false)} disabled={!apiKey}>Сохранить</button>
-        <p className="hint">Ключ OpenRouter: openrouter.ai/keys — бесплатно. Формат для фото: ID:Токен</p>
+        <p className="hint">Ключ OpenRouter: openrouter.ai/keys. Формат для фото: ID:Токен</p>
       </div>
     );
   }
