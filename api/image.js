@@ -20,20 +20,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Hugging Face Inference API (бесплатно, без токена)
-    const response = await fetch("https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        inputs: prompt
-      })
-    });
+    // Используем Pollinations AI (бесплатно, без ключей, без цензуры)
+    const encodedPrompt = encodeURIComponent(prompt);
+    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?nologo=true&width=1024&height=1024&model=flux`;
+
+    const response = await fetch(imageUrl);
 
     if (!response.ok) {
-      const errText = await response.text();
-      return res.status(500).json({ error: errText });
+      return res.status(500).json({ error: 'Pollinations API error' });
     }
 
     const buffer = await response.arrayBuffer();
