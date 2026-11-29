@@ -14,29 +14,40 @@ export default async function handler(req, res) {
   }
 
   const { prompt } = req.body;
+  const apiKey = process.env.UNCENSORED_API_KEY; 
 
   if (!prompt) {
     return res.status(400).json({ error: 'Missing prompt' });
   }
+  if (!apiKey) {
+    return res.status(500).json({ error: 'API key not configured in Vercel' });
+  }
 
   try {
-    // Используем Pollinations AI (бесплатно, без ключей, без цензуры)
-    const encodedPrompt = encodeURIComponent(prompt);
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?nologo=true&width=1024&height=1024&model=flux`;
+    const response = await fetch('https://api.uncensoredllm.ai/v1/images/generations', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'cyberrealistic-xl-uncensored', 
+        prompt: prompt,
+        n: 1,
+        size: '1024x1024'
+      })
+    });
 
-    const response = await fetch(imageUrl);
-
+    const data = await response.json();
+    
     if (!response.ok) {
-      return res.status(500).json({ error: 'Pollinations API error' });
+      throw new Error(data.error?.message || 'Error from UncensoredLLM');
     }
 
-    const buffer = await response.arrayBuffer();
-    const base64 = Buffer.from(buffer).toString('base64');
-    
-    return res.status(200).json({ image: `data:image/jpeg;base64,${base64}` });
+    return res.status(200).json({ image: data.data[0].url });
 
   } catch (error) {
-    console.error(error);
+    console.error('Image generation error:', error);
     return res.status(500).json({ error: error.message });
   }
 }
