@@ -37,7 +37,6 @@ export default function App() {
     try {
       const full = `${char.look}. ${prompt}`;
       
-      // Отправляем запрос на наш Vercel API
       const r = await fetch('/api/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -94,16 +93,12 @@ export default function App() {
 
       let reply = data.choices?.[0]?.message?.content || '...';
 
-      // Улучшенный поиск маркера (ловит переносы строк и скобки)
       const photoMatch = reply.match(/\[PHOTO:\s*([\s\S]*?)\]/i);
       
       if (photoMatch) {
         const photoPrompt = photoMatch[1];
         
-        // Вырезаем маркер из текста
         reply = reply.replace(photoMatch[0], '').trim();
-        
-        // На всякий случай отрезаем технический текст, если ИИ его написал
         reply = reply.split('Промпт:')[0].split('Prompt:')[0].trim();
         reply = reply.split('Gothic fashion')[0].split('fashion editorial')[0].trim();
 
