@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CHARACTERS } from './characters.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = 'thedrummer/cydonia-24b-v4.1';
+const MODEL = 'google/gemini-flash-1.5';
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -11,7 +11,6 @@ function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
 
 export default function App() {
   const [apiKey, setApiKey] = useState(() => load('lc_key', ''));
-  const [imgUrl, setImgUrl] = useState(() => load('lc_img', ''));
   const [showSettings, setShowSettings] = useState(!apiKey);
   const [active, setActive] = useState(null);
   const [chats, setChats] = useState(() => load('lc_chats', {}));
@@ -21,7 +20,6 @@ export default function App() {
 
   useEffect(() => save('lc_chats', chats), [chats]);
   useEffect(() => save('lc_key', apiKey), [apiKey]);
-  useEffect(() => save('lc_img', imgUrl), [imgUrl]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [chats, typing, active]);
 
   const msgs = active ? (chats[active.id] || []) : [];
@@ -33,22 +31,14 @@ export default function App() {
   async function generatePhoto(prompt, char) {
     try {
       const full = `${char.look}. ${prompt}`;
-      
-      // Отправляем только промпт, без ключей Cloudflare
       const r = await fetch('/api/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: full })
       });
-      
       const data = await r.json();
-      
-      if (!r.ok) {
-        return "ERROR: " + (data.error || "Неизвестная ошибка");
-      }
-      
+      if (!r.ok) return "ERROR: " + (data.error || "Неизвестная ошибка");
       return data.image; 
-      
     } catch (e) { 
       return "ERROR: " + e.message; 
     }
@@ -90,12 +80,10 @@ export default function App() {
       }
 
       let reply = data.choices?.[0]?.message?.content || '...';
-
       const photoMatch = reply.match(/\[IMG:\s*([\s\S]*?)\]/i);
       
       if (photoMatch) {
         const photoPrompt = photoMatch[1];
-        
         reply = reply.replace(photoMatch[0], '').trim();
         reply = reply.split('Промпт:')[0].split('Prompt:')[0].trim();
 
