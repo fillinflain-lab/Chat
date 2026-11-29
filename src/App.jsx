@@ -114,15 +114,20 @@ export default function App() {
        return;
     }
 
+    // Ищем маркер, даже если он очень длинный
     const photoMatch = reply.match(/\[IMG:\s*([\s\S]*?)\]/i);
     
     if (photoMatch) {
       const photoPrompt = photoMatch[1];
+      
+      // Вырезаем маркер из текста
       reply = reply.replace(photoMatch[0], '').trim();
+      
+      // Удаляем хэштеги и лишние технические приписки
+      reply = reply.replace(/#\w+/g, '').trim();
       reply = reply.split('Промпт:')[0].split('Prompt:')[0].trim();
 
       if (reply) pushMsg(char.id, { role: 'assistant', text: reply });
-      setTyping(false);
       
       const img = await generatePhoto(photoPrompt, char);
       
