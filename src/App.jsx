@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CHARACTERS } from './characters.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = 'google/gemini-flash-1.5';
+const MODEL = 'google/gemini-2.5-flash-lite';
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
