@@ -13,31 +13,22 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { accountId, token, prompt } = req.body;
+  const { prompt } = req.body;
 
-  if (!accountId || !token || !prompt) {
-    return res.status(400).json({ error: 'Missing accountId, token, or prompt' });
+  if (!prompt) {
+    return res.status(400).json({ error: 'Missing prompt' });
   }
 
   try {
-    // ЖЕСТКИЙ ОБХОД ФИЛЬТРА
-    let safePrompt = prompt.toLowerCase();
-    
-    safePrompt = safePrompt.replace(/body/g, 'figure');
-    safePrompt = safePrompt.replace(/skin/g, 'complexion');
-    safePrompt = safePrompt.replace(/seductive/g, 'elegant');
-    safePrompt = safePrompt.replace(/intimate/g, 'close-up');
-    safePrompt = safePrompt.replace(/provocative/g, 'bold');
-    
-    safePrompt = `safe for work, professional fashion photography, ${safePrompt}`;
-
-    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
-      method: 'POST',
+    // Hugging Face Inference API (бесплатно, без токена)
+    const response = await fetch("https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0", {
+      method: "POST",
       headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
+        "Content-Type": "application/json"
       },
-      body: JSON.stringify({ prompt: safePrompt, steps: 4 })
+      body: JSON.stringify({
+        inputs: prompt
+      })
     });
 
     if (!response.ok) {
