@@ -1,5 +1,5 @@
 export default async function handler(req, res) {
-  // Разрешаем CORS
+  // Настройка CORS
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
@@ -14,43 +14,34 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { prompt } = req.body;
-  if (!prompt) {
-    return res.status(400).json({ error: 'No prompt provided' });
-  }
+  const { accountId, token, prompt } = req.body;
 
-  // Здесь мы будем использовать Together AI (у него есть бесплатный лимит)
-  const apiKey = process.env.TOGETHER_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: 'TOGETHER_API_KEY not configured' });
+  if (!accountId || !token || !prompt) {
+    return res.status(400).json({ error: 'Missing accountId, token, or prompt' });
   }
 
   try {
-    const response = await fetch('https://api.together.xyz/v1/images/generations', {
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        model: 'black-forest-labs/FLUX.1-schnell-Free',
-        prompt: prompt,
-        steps: 4,
-        n: 1,
-        size: '1024x1024'
-      })
+      body: JSON.stringify({ prompt: prompt, steps: 4 })
     });
 
-    const data = await response.json();
-    
     if (!response.ok) {
-      throw new Error(data.error?.message || 'Error from Together AI');
+      const errText = await response.text();
+      return res.status(500).json({ error: errText });
     }
 
-    // Возвращаем картинку
-    return res.status(200).json({ image: data.data[0].url });
+    const buffer = await response.arrayBuffer();
+    const base64 = Buffer.from(buffer).toString('base64');
+    
+    return res.status(200).json({ image: `data:image/jpeg;base64,${base64}` });
+
   } catch (error) {
-    console.error('Image generation error:', error);
+    console.error(error);
     return res.status(500).json({ error: error.message });
   }
 }
