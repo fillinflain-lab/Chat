@@ -31,7 +31,7 @@ export default function App() {
   }
 
   async function generatePhoto(prompt, char) {
-    if (!imgUrl || !imgUrl.includes(':')) return null;
+    if (!imgUrl || !imgUrl.includes(':')) return "ERROR: Неверный формат ключа (нужно ID:Токен)";
     const [accountId, token] = imgUrl.split(':');
     
     try {
@@ -44,7 +44,11 @@ export default function App() {
         },
         body: JSON.stringify({ prompt: full, steps: 4 })
       });
-      if (!r.ok) return null;
+      
+      if (!r.ok) {
+        const errText = await r.text();
+        return "ERROR: " + errText; // Возвращаем текст ошибки
+      }
       
       const blob = await r.blob();
       return new Promise((resolve) => {
@@ -53,8 +57,7 @@ export default function App() {
         reader.readAsDataURL(blob);
       });
     } catch (e) { 
-      console.error(e);
-      return null; 
+      return "ERROR: " + e.message; 
     }
   }
 
@@ -101,9 +104,17 @@ export default function App() {
         reply = reply.replace(photoMatch[0], '').trim();
         if (reply) pushMsg(char.id, { role: 'assistant', text: reply });
         setTyping(false);
+        
         const img = await generatePhoto(photoPrompt, char);
-        if (img) pushMsg(char.id, { role: 'assistant', image: img });
-        else pushMsg(char.id, { role: 'assistant', text: '(не смогла отправить фото)' });
+        
+        if (img && img.startsWith('ERROR:')) {
+           // Если Cloudflare выдал ошибку — покажем её
+           pushMsg(char.id, { role: 'assistant', text: img });
+        } else if (img) {
+           pushMsg(char.id, { role: 'assistant', image: img });
+        } else {
+           pushMsg(char.id, { role: 'assistant', text: '(не смогла отправить фото)' });
+        }
         return;
       }
       pushMsg(char.id, { role: 'assistant', text: reply });
