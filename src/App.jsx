@@ -36,26 +36,22 @@ export default function App() {
     
     try {
       const full = `${char.look}. ${prompt}`;
-      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+      
+      // Отправляем запрос на наш Vercel API
+      const r = await fetch('/api/image', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ prompt: full, steps: 4 })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId, token, prompt: full })
       });
+      
+      const data = await r.json();
       
       if (!r.ok) {
-        const errText = await r.text();
-        return "ERROR: " + errText; // Возвращаем текст ошибки
+        return "ERROR: " + (data.error || "Неизвестная ошибка");
       }
       
-      const blob = await r.blob();
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.readAsDataURL(blob);
-      });
+      return data.image; 
+      
     } catch (e) { 
       return "ERROR: " + e.message; 
     }
@@ -108,7 +104,6 @@ export default function App() {
         const img = await generatePhoto(photoPrompt, char);
         
         if (img && img.startsWith('ERROR:')) {
-           // Если Cloudflare выдал ошибку — покажем её
            pushMsg(char.id, { role: 'assistant', text: img });
         } else if (img) {
            pushMsg(char.id, { role: 'assistant', image: img });
