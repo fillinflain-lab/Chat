@@ -23,14 +23,12 @@ export default async function handler(req, res) {
     // ЖЕСТКИЙ ОБХОД ФИЛЬТРА
     let safePrompt = prompt.toLowerCase();
     
-    // Заменяем опасные слова на безопасные
     safePrompt = safePrompt.replace(/body/g, 'figure');
     safePrompt = safePrompt.replace(/skin/g, 'complexion');
     safePrompt = safePrompt.replace(/seductive/g, 'elegant');
     safePrompt = safePrompt.replace(/intimate/g, 'close-up');
     safePrompt = safePrompt.replace(/provocative/g, 'bold');
     
-    // Добавляем безопасный префикс
     safePrompt = `safe for work, professional fashion photography, ${safePrompt}`;
 
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
