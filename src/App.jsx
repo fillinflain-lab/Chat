@@ -31,16 +31,14 @@ export default function App() {
   }
 
   async function generatePhoto(prompt, char) {
-    if (!imgUrl || !imgUrl.includes(':')) return "ERROR: Неверный формат ключа (нужно ID:Токен)";
-    const [accountId, token] = imgUrl.split(':');
-    
     try {
       const full = `${char.look}. ${prompt}`;
       
+      // Отправляем только промпт, без ключей Cloudflare
       const r = await fetch('/api/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountId, token, prompt: full })
+        body: JSON.stringify({ prompt: full })
       });
       
       const data = await r.json();
@@ -100,7 +98,6 @@ export default function App() {
         
         reply = reply.replace(photoMatch[0], '').trim();
         reply = reply.split('Промпт:')[0].split('Prompt:')[0].trim();
-        reply = reply.split('Gothic fashion')[0].split('fashion editorial')[0].trim();
 
         if (reply) pushMsg(char.id, { role: 'assistant', text: reply });
         setTyping(false);
@@ -130,10 +127,8 @@ export default function App() {
         <h2>Настройки</h2>
         <label>OpenRouter API Key</label>
         <input value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="sk-or-v1-..." />
-        <label>Cloudflare AccountID:Token (для фото)</label>
-        <input value={imgUrl} onChange={e => setImgUrl(e.target.value)} placeholder="accountId:token" />
+        <p className="hint">Ключ OpenRouter: openrouter.ai/keys.</p>
         <button onClick={() => setShowSettings(false)} disabled={!apiKey}>Сохранить</button>
-        <p className="hint">Ключ OpenRouter: openrouter.ai/keys. Формат для фото: ID:Токен</p>
       </div>
     );
   }
