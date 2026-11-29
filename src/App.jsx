@@ -31,18 +31,32 @@ export default function App() {
   }
 
   async function generatePhoto(prompt, char) {
-    if (!imgUrl) return null;
+    // В настройках мы храним строку "AccountID:Token"
+    if (!imgUrl || !imgUrl.includes(':')) return null;
+    const [accountId, token] = imgUrl.split(':');
+    
     try {
       const full = `${char.look}. ${prompt}`;
-      const r = await fetch(imgUrl, {
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: full }], model: 'FLUX.1-Schnell-CF' })
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt: full, steps: 4 })
       });
       if (!r.ok) return null;
-      const data = await r.json();
-      return data.image || null;
-    } catch { return null; }
+      
+      const blob = await r.blob();
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+    } catch (e) { 
+      console.error(e);
+      return null; 
+    }
   }
 
   async function send() {
@@ -98,10 +112,10 @@ export default function App() {
         <h2>Настройки</h2>
         <label>OpenRouter API Key</label>
         <input value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="sk-or-v1-..." />
-        <label>Cloudflare Worker URL (для фото)</label>
-        <input value={imgUrl} onChange={e => setImgUrl(e.target.value)} placeholder="https://xxx.workers.dev/api/image" />
+        <label>Cloudflare AccountID:Token (для фото)</label>
+        <input value={imgUrl} onChange={e => setImgUrl(e.target.value)} placeholder="accountId:token" />
         <button onClick={() => setShowSettings(false)} disabled={!apiKey}>Сохранить</button>
-        <p className="hint">Ключ: openrouter.ai/keys — бесплатно.</p>
+        <p className="hint">Ключ OpenRouter: openrouter.ai/keys — бесплатно. Формат для фото: ID:Токен</p>
       </div>
     );
   }
