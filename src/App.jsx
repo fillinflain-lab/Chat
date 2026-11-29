@@ -2,7 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { CHARACTERS } from './characters.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = 'meta-llama/llama-3-8b-instruct:free';
+
+// Список бесплатных моделей. Если первая падает, код пробует вторую и т.д.
+const MODELS = [
+  'meta-llama/llama-3.1-8b-instruct:free',
+  'mistralai/mistral-7b-instruct:free',
+  'google/gemma-2-9b-it:free',
+  'microsoft/phi-3-mini-128k-instruct:free'
+];
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -70,47 +77,60 @@ export default function App() {
       .slice(-20)
       .map(m => ({ role: m.role, content: m.text }));
 
-    try {
-      const res = await fetch(OPENROUTER_URL, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': location.origin,
-        },
-        body: JSON.stringify({
-          model: MODEL,
-          messages: [{ role: 'system', content: char.prompt }, ...history],
-          temperature: 0.9,
-        }),
-      });
-      
-      const data = await res.json();
-      
-      if (!res.ok) {
-         // Если OpenRouter вернул ошибку — показываем её в чате
-         pushMsg(char.id, { role: 'assistant', text: `[Ошибка API: ${data.error?.message || res.status}]` });
-         setTyping(false);
-         return;
-      }
+    let reply = null;
+    let errorMsg = '';
 
-      let reply = data.choices?.[0]?.message?.content || '...';
-
-      const photoMatch = reply.match(/\[PHOTO:\s*([^\]]+)\]/i);
-      if (photoMatch) {
-        const photoPrompt = photoMatch[1];
-        reply = reply.replace(photoMatch[0], '').trim();
-        if (reply) pushMsg(char.id, { role: 'assistant', text: reply });
-        setTyping(false);
-        const img = await generatePhoto(photoPrompt, char);
-        if (img) pushMsg(char.id, { role: 'assistant', image: img });
-        else pushMsg(char.id, { role: 'assistant', text: '(не смогла отправить фото)' });
-        return;
+    // Пробуем модели по очереди, пока какая-нибудь не ответит
+    for (const model of MODELS) {
+      try {
+        const res = await fetch(OPENROUTER_URL, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+            'HTTP-Referer': location.origin,
+          },
+          body: JSON.stringify({
+            model: model,
+            messages: [{ role: 'system', content: char.prompt }, ...history],
+            temperature: 0.9,
+          }),
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok && data.choices && data.choices[0]) {
+          reply = data.choices[0].message.content;
+          break; // Успех! Выходим из цикла.
+        } else {
+          errorMsg = data.error?.message || `Ошибка модели ${model}`;
+          console.warn(`Model ${model} failed: ${errorMsg}`);
+        }
+      } catch (e) {
+        errorMsg = e.message;
+        console.warn(`Fetch error for ${model}: ${e.message}`);
       }
-      pushMsg(char.id, { role: 'assistant', text: reply });
-    } catch (e) {
-      pushMsg(char.id, { role: 'assistant', text: `[Ошибка сети: ${e.message}]` });
     }
+
+    if (!reply) {
+       pushMsg(char.id, { role: 'assistant', text: `[Все модели недоступны. Последняя ошибка: ${errorMsg}]` });
+       setTyping(false);
+       return;
+    }
+
+    const photoMatch = reply.match(/\[PHOTO:\s*([^\]]+)\]/i);
+    if (photoMatch) {
+      const photoPrompt = photoMatch[1];
+      reply = reply.replace(photoMatch[0], '').trim();
+      if (reply) pushMsg(char.id, { role: 'assistant', text: reply });
+      setTyping(false);
+      const img = await generatePhoto(photoPrompt, char);
+      if (img) pushMsg(char.id, { role: 'assistant', image: img });
+      else pushMsg(char.id, { role: 'assistant', text: '(не смогла отправить фото)' });
+      return;
+    }
+    
+    pushMsg(char.id, { role: 'assistant', text: reply });
     setTyping(false);
   }
 
