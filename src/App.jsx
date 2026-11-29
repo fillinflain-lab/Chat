@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CHARACTERS } from './characters.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = 'anthropic/claude-haiku-4.5';
+const MODEL = 'nousresearch/nous-hermes-2-mixtral-8x7b-dpo';
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -93,7 +93,8 @@ export default function App() {
 
       let reply = data.choices?.[0]?.message?.content || '...';
 
-      const photoMatch = reply.match(/\[PHOTO:\s*([\s\S]*?)\]/i);
+      // Ищем маркер IMG
+      const photoMatch = reply.match(/\[IMG:\s*([\s\S]*?)\]/i);
       
       if (photoMatch) {
         const photoPrompt = photoMatch[1];
@@ -112,7 +113,7 @@ export default function App() {
         } else if (img) {
            pushMsg(char.id, { role: 'assistant', image: img });
         } else {
-           pushMsg(char.id, { role: 'assistant', text: '(не смогла отправить фото)' });
+           pushMsg(char.id, { role: 'assistant', text: '(не смогла отправить картинку)' });
         }
         return;
       }
