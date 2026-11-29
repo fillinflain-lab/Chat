@@ -93,7 +93,6 @@ export default function App() {
 
       let reply = data.choices?.[0]?.message?.content || '...';
 
-      // Ищем маркер IMG
       const photoMatch = reply.match(/\[IMG:\s*([\s\S]*?)\]/i);
       
       if (photoMatch) {
