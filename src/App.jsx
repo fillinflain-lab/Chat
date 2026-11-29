@@ -94,10 +94,19 @@ export default function App() {
 
       let reply = data.choices?.[0]?.message?.content || '...';
 
-      const photoMatch = reply.match(/\[PHOTO:\s*([^\]]+)\]/i);
+      // Улучшенный поиск маркера (ловит переносы строк и скобки)
+      const photoMatch = reply.match(/\[PHOTO:\s*([\s\S]*?)\]/i);
+      
       if (photoMatch) {
         const photoPrompt = photoMatch[1];
+        
+        // Вырезаем маркер из текста
         reply = reply.replace(photoMatch[0], '').trim();
+        
+        // На всякий случай отрезаем технический текст, если ИИ его написал
+        reply = reply.split('Промпт:')[0].split('Prompt:')[0].trim();
+        reply = reply.split('Gothic fashion')[0].split('fashion editorial')[0].trim();
+
         if (reply) pushMsg(char.id, { role: 'assistant', text: reply });
         setTyping(false);
         
@@ -112,6 +121,7 @@ export default function App() {
         }
         return;
       }
+      
       pushMsg(char.id, { role: 'assistant', text: reply });
     } catch (e) {
       pushMsg(char.id, { role: 'assistant', text: `[Ошибка сети: ${e.message}]` });
